@@ -14,6 +14,7 @@ package websocket
 
 import (
 	"bufio"
+	"crypto/rand"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
@@ -117,8 +118,7 @@ type Conn struct {
 	frameReaderFactory frameReaderFactory
 	frameReader        *frameReader
 
-	wio                sync.Mutex
-	frameWriterFactory frameWriterFactory
+	wio sync.Mutex
 
 	frameHandler *frameHandler
 	PayloadType  byte
@@ -126,6 +126,15 @@ type Conn struct {
 	// MaxPayloadBytes limits the size of frame payload received over Conn
 	// by Codec's Receive method. If zero, DefaultMaxPayloadBytes is used.
 	MaxPayloadBytes int
+}
+
+func (ws *Conn) newFrameWriter(payloadType byte) *frameWriter {
+	frameHeader := &frameHeader{Fin: true, OpCode: payloadType}
+	if ws.IsClientConn() {
+		frameHeader.MaskingKey = make([]byte, 4)
+		io.ReadFull(rand.Reader, frameHeader.MaskingKey)
+	}
+	return &frameWriter{writer: ws.buf.Writer, header: frameHeader}
 }
 
 // Read implements the io.Reader interface:
@@ -163,7 +172,7 @@ again:
 func (ws *Conn) Write(msg []byte) (int, error) {
 	ws.wio.Lock()
 	defer ws.wio.Unlock()
-	w := ws.frameWriterFactory.NewFrameWriter(ws.PayloadType)
+	w := ws.newFrameWriter(ws.PayloadType)
 	defer w.Close()
 	return w.Write(msg)
 }
@@ -249,7 +258,7 @@ func (cd Codec) Send(ws *Conn, v any) error {
 	}
 	ws.wio.Lock()
 	defer ws.wio.Unlock()
-	w := ws.frameWriterFactory.NewFrameWriter(payloadType)
+	w := ws.newFrameWriter(payloadType)
 	defer w.Close()
 	_, err = w.Write(data)
 	return err

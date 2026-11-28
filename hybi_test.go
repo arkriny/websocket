@@ -295,8 +295,10 @@ Sec-WebSocket-Version: 9
 func testHybiFrame(t *testing.T, testHeader, testPayload, testMaskedPayload []byte, fh *frameHeader) {
 	t.Helper()
 	b := bytes.NewBuffer([]byte{})
-	frameWriterFactory := &frameWriterFactory{bufio.NewWriter(b), false}
-	w := frameWriterFactory.NewFrameWriter(TextFrame)
+	w := &frameWriter{
+		writer: bufio.NewWriter(b),
+		header: &frameHeader{Fin: true, OpCode: TextFrame},
+	}
 	w.header = fh
 	_, err := w.Write(testPayload)
 	w.Close()

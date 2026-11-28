@@ -243,21 +243,6 @@ func (frame *frameWriter) Write(msg []byte) (int, error) {
 
 func (frame *frameWriter) Close() error { return nil }
 
-type frameWriterFactory struct {
-	*bufio.Writer
-
-	needMaskingKey bool
-}
-
-func (buf frameWriterFactory) NewFrameWriter(payloadType byte) *frameWriter {
-	frameHeader := &frameHeader{Fin: true, OpCode: payloadType}
-	if buf.needMaskingKey {
-		frameHeader.MaskingKey = make([]byte, 4)
-		io.ReadFull(rand.Reader, frameHeader.MaskingKey)
-	}
-	return &frameWriter{writer: buf.Writer, header: frameHeader}
-}
-
 type frameHandler struct {
 	conn        *Conn
 	payloadType byte
@@ -307,7 +292,7 @@ func (handler *frameHandler) HandleFrame(frame *frameReader) (*frameReader, erro
 func (handler *frameHandler) WriteClose(status int) error {
 	handler.conn.wio.Lock()
 	defer handler.conn.wio.Unlock()
-	w := handler.conn.frameWriterFactory.NewFrameWriter(CloseFrame)
+	w := handler.conn.newFrameWriter(CloseFrame)
 	defer w.Close()
 	msg := make([]byte, 2)
 	binary.BigEndian.PutUint16(msg, uint16(status))
@@ -318,7 +303,7 @@ func (handler *frameHandler) WriteClose(status int) error {
 func (handler *frameHandler) WritePing(msg []byte) (int, error) {
 	handler.conn.wio.Lock()
 	defer handler.conn.wio.Unlock()
-	w := handler.conn.frameWriterFactory.NewFrameWriter(PingFrame)
+	w := handler.conn.newFrameWriter(PingFrame)
 	defer w.Close()
 	return w.Write(msg)
 }
@@ -326,7 +311,7 @@ func (handler *frameHandler) WritePing(msg []byte) (int, error) {
 func (handler *frameHandler) WritePong(msg []byte) (int, error) {
 	handler.conn.wio.Lock()
 	defer handler.conn.wio.Unlock()
-	w := handler.conn.frameWriterFactory.NewFrameWriter(PongFrame)
+	w := handler.conn.newFrameWriter(PongFrame)
 	defer w.Close()
 	return w.Write(msg)
 }
@@ -339,7 +324,6 @@ func newConn(config *Config, buf *bufio.ReadWriter, rwc io.ReadWriteCloser, requ
 		buf:                buf,
 		rwc:                rwc,
 		frameReaderFactory: frameReaderFactory{buf.Reader},
-		frameWriterFactory: frameWriterFactory{buf.Writer, request == nil},
 		PayloadType:        TextFrame,
 	}
 	ws.frameHandler = &frameHandler{conn: ws}
