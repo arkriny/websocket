@@ -100,8 +100,6 @@ type Config struct {
 
 	// Dialer used when opening websocket connections.
 	Dialer *net.Dialer
-
-	handshakeData map[string]string
 }
 
 // Conn represents a WebSocket connection.

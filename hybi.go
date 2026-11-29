@@ -354,9 +354,6 @@ func clientHandshake(config *Config, br *bufio.Reader, bw *bufio.Writer) error {
 	req.Header["Upgrade"] = []string{"websocket"}
 	req.Header["Connection"] = []string{"Upgrade"}
 	nonce := generateNonce()
-	if config.handshakeData != nil {
-		nonce = []byte(config.handshakeData["key"])
-	}
 	req.Header["Origin"] = []string{strings.ToLower(config.Origin.String())}
 	req.Header["Sec-WebSocket-Key"] = []string{string(nonce)}
 	if config.Version != ProtocolVersionHybi13 {
