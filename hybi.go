@@ -334,23 +334,6 @@ func generateNonce() []byte {
 	return nonce
 }
 
-// removeZone removes IPv6 zone identifier from host.
-// E.g., "[fe80::1%en0]:8080" to "[fe80::1]:8080"
-func removeZone(host string) string {
-	if !strings.HasPrefix(host, "[") {
-		return host
-	}
-	i := strings.LastIndex(host, "]")
-	if i < 0 {
-		return host
-	}
-	j := strings.LastIndex(host[:i], "%")
-	if j < 0 {
-		return host
-	}
-	return host[:j] + host[i:]
-}
-
 // getNonceAccept computes the base64-encoded SHA-1 of the concatenation of
 // the nonce ("Sec-WebSocket-Key" value) with the websocket GUID string.
 func getNonceAccept(nonce []byte) []byte {
@@ -366,10 +349,6 @@ func clientHandshake(config *Config, br *bufio.Reader, bw *bufio.Writer) error {
 	req := &http.Request{
 		URL:    config.Location,
 		Header: make(http.Header),
-		// According to RFC 6874, an HTTP client, proxy, or other
-		// intermediary must remove any IPv6 zone identifier attached
-		// to an outgoing URI.
-		Host: removeZone(config.Location.Host),
 	}
 
 	req.Header["Upgrade"] = []string{"websocket"}
