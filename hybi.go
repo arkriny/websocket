@@ -108,15 +108,10 @@ func (frame *frameReader) HeaderReader() io.Reader {
 // Len returns total length of the frame, including header and trailer.
 func (frame *frameReader) Len() int { return frame.length }
 
-// A frameReaderFactory creates new frame reader based on its frame type.
-type frameReaderFactory struct {
-	*bufio.Reader
-}
-
-// NewFrameReader reads a frame header from the connection, and creates new reader for the frame.
+// newFrameReader reads a frame header from the connection, and creates new reader for the frame.
 // See Section 5.2 Base Framing protocol for detail.
 // http://tools.ietf.org/html/draft-ietf-hybi-thewebsocketprotocol-17#section-5.2
-func (buf frameReaderFactory) NewFrameReader() (*frameReader, error) {
+func newFrameReader(buf *bufio.Reader) (*frameReader, error) {
 	var frame frameReader
 	var header []byte
 	// First byte. FIN/RSV1/RSV2/RSV3/OpCode(4bits)
@@ -171,7 +166,7 @@ func (buf frameReaderFactory) NewFrameReader() (*frameReader, error) {
 			frame.header.MaskingKey = append(frame.header.MaskingKey, b)
 		}
 	}
-	frame.reader = io.LimitReader(buf.Reader, frame.header.Length)
+	frame.reader = io.LimitReader(buf, frame.header.Length)
 	frame.header.data = bytes.NewBuffer(header)
 	frame.length = len(header) + int(frame.header.Length)
 	return &frame, nil
@@ -319,12 +314,11 @@ func (handler *frameHandler) WritePong(msg []byte) (int, error) {
 // newConn creates a new WebSocket connection.
 func newConn(config *Config, buf *bufio.ReadWriter, rwc io.ReadWriteCloser, request *http.Request) *Conn {
 	ws := &Conn{
-		config:             config,
-		request:            request,
-		buf:                buf,
-		rwc:                rwc,
-		frameReaderFactory: frameReaderFactory{buf.Reader},
-		PayloadType:        TextFrame,
+		config:      config,
+		request:     request,
+		buf:         buf,
+		rwc:         rwc,
+		PayloadType: TextFrame,
 	}
 	ws.frameHandler = &frameHandler{conn: ws}
 	return ws

@@ -114,9 +114,8 @@ type Conn struct {
 	buf *bufio.ReadWriter
 	rwc io.ReadWriteCloser
 
-	rio                sync.Mutex
-	frameReaderFactory frameReaderFactory
-	frameReader        *frameReader
+	rio         sync.Mutex
+	frameReader *frameReader
 
 	wio sync.Mutex
 
@@ -147,7 +146,7 @@ func (ws *Conn) Read(msg []byte) (int, error) {
 	defer ws.rio.Unlock()
 again:
 	if ws.frameReader == nil {
-		frame, err := ws.frameReaderFactory.NewFrameReader()
+		frame, err := newFrameReader(ws.buf.Reader)
 		if err != nil {
 			return 0, err
 		}
@@ -280,7 +279,7 @@ func (cd Codec) Receive(ws *Conn, v any) error {
 		ws.frameReader = nil
 	}
 again:
-	frame, err := ws.frameReaderFactory.NewFrameReader()
+	frame, err := newFrameReader(ws.buf.Reader)
 	if err != nil {
 		return err
 	}

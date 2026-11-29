@@ -311,8 +311,7 @@ func testHybiFrame(t *testing.T, testHeader, testPayload, testMaskedPayload []by
 	if !bytes.Equal(expectedFrame, b.Bytes()) {
 		t.Errorf("frame expected %q got %q", expectedFrame, b.Bytes())
 	}
-	frameReaderFactory := &frameReaderFactory{bufio.NewReader(b)}
-	frame, err := frameReaderFactory.NewFrameReader()
+	frame, err := newFrameReader(bufio.NewReader(b))
 	if err != nil {
 		t.Errorf("Read error %q", err)
 	}
