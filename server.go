@@ -68,10 +68,6 @@ type Server struct {
 
 // ServeHTTP implements the http.Handler interface for a WebSocket.
 func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	s.serveWebSocket(w, req)
-}
-
-func (s Server) serveWebSocket(w http.ResponseWriter, req *http.Request) {
 	rwc, buf, err := w.(http.Hijacker).Hijack()
 	if err != nil {
 		panic("Hijack failed: " + err.Error())
@@ -110,5 +106,5 @@ func checkOrigin(config *Config, req *http.Request) (err error) {
 // ServeHTTP implements the http.Handler interface for a WebSocket.
 func (h Handler) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	s := Server{Handler: h, Handshake: checkOrigin}
-	s.serveWebSocket(w, req)
+	s.ServeHTTP(w, req)
 }
