@@ -131,7 +131,7 @@ func (ws *Conn) newFrameWriter(payloadType byte) *frameWriter {
 	frameHeader := &frameHeader{Fin: true, OpCode: payloadType}
 	if ws.IsClientConn() {
 		frameHeader.MaskingKey = make([]byte, 4)
-		io.ReadFull(rand.Reader, frameHeader.MaskingKey)
+		rand.Read(frameHeader.MaskingKey)
 	}
 	return &frameWriter{writer: ws.buf.Writer, header: frameHeader}
 }

@@ -328,7 +328,7 @@ func newConn(config *Config, buf *bufio.ReadWriter, rwc io.ReadWriteCloser, requ
 // value that has been base64-encoded.
 func generateNonce() []byte {
 	key := make([]byte, 16)
-	io.ReadFull(rand.Reader, key)
+	rand.Read(key)
 	nonce := make([]byte, 24)
 	base64.StdEncoding.Encode(nonce, key)
 	return nonce
