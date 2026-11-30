@@ -71,10 +71,6 @@ func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	conn := hs.NewServerConn(buf, rwc, req)
-
-	if conn == nil {
-		panic("unexpected nil conn")
-	}
 	s.Handler(conn)
 }
 
