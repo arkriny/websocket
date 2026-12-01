@@ -475,26 +475,27 @@ func Origin(config *Config, req *http.Request) (*url.URL, error) {
 
 // AcceptHandshake accepts the client handshake request and sends
 // handshake response back to client.
-func (c *serverHandshaker) AcceptHandshake(buf *bufio.Writer) error {
+func (c *serverHandshaker) AcceptHandshake(w http.ResponseWriter) error {
 	if len(c.Protocol) > 0 {
 		if len(c.Protocol) != 1 {
 			// You need choose a Protocol in Handshake func in Server.
 			return ErrBadWebSocketProtocol
 		}
 	}
-	buf.WriteString("HTTP/1.1 101 Switching Protocols\r\n")
-	buf.WriteString("Upgrade: websocket\r\n")
-	buf.WriteString("Connection: Upgrade\r\n")
-	buf.WriteString("Sec-WebSocket-Accept: " + string(c.accept) + "\r\n")
+
+	h := w.Header()
+	h["Upgrade"] = []string{"websocket"}
+	h["Connection"] = []string{"Upgrade"}
+	h["Sec-WebSocket-Accept"] = []string{string(c.accept)}
 	if len(c.Protocol) > 0 {
-		buf.WriteString("Sec-WebSocket-Protocol: " + c.Protocol[0] + "\r\n")
+		h["Sec-WebSocket-Protocol"] = []string{c.Protocol[0]}
 	}
 	// TODO(ukai): send Sec-WebSocket-Extensions.
-	if c.Header != nil {
-		if err := c.Header.WriteSubset(buf, handshakeHeader); err != nil {
-			return err
+	for k, values := range c.Header {
+		if _, skip := handshakeHeader[k]; !skip {
+			h[k] = append(h[k], values...)
 		}
 	}
-	buf.WriteString("\r\n")
-	return buf.Flush()
+	w.WriteHeader(http.StatusSwitchingProtocols)
+	return nil
 }

@@ -45,6 +45,12 @@ func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		}
 	}
 
+	err = hs.AcceptHandshake(w)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	rwc, buf, err := w.(http.Hijacker).Hijack()
 	if err != nil {
 		panic("Hijack failed: " + err.Error())
@@ -53,12 +59,6 @@ func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// the client did not send a handshake that matches with protocol
 	// specification.
 	defer rwc.Close()
-
-	err = hs.AcceptHandshake(buf.Writer)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
 
 	conn := newConn(&s.Config, buf, rwc, req)
 	s.Handler(conn)
