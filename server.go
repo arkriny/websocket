@@ -26,6 +26,25 @@ type Server struct {
 
 // ServeHTTP implements the http.Handler interface for a WebSocket.
 func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	hs := &serverHandshaker{Config: &s.Config}
+	code, err := hs.ReadHandshake(req)
+	if errors.Is(err, ErrBadWebSocketVersion) {
+		w.Header().Set("Sec-WebSocket-Version", SupportedProtocolVersion)
+		http.Error(w, err.Error(), code)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), code)
+		return
+	}
+	if s.Handshake != nil {
+		err = s.Handshake(&s.Config, req)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
+	}
+
 	rwc, buf, err := w.(http.Hijacker).Hijack()
 	if err != nil {
 		panic("Hijack failed: " + err.Error())
@@ -35,41 +54,12 @@ func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	// specification.
 	defer rwc.Close()
 
-	hs := &serverHandshaker{Config: &s.Config}
-	code, err := hs.ReadHandshake(req)
-	if errors.Is(err, ErrBadWebSocketVersion) {
-		fmt.Fprintf(buf, "HTTP/1.1 %03d %s\r\n", code, http.StatusText(code))
-		fmt.Fprintf(buf, "Sec-WebSocket-Version: %s\r\n", SupportedProtocolVersion)
-		buf.WriteString("\r\n")
-		buf.WriteString(err.Error())
-		buf.Flush()
-		return
-	}
-	if err != nil {
-		fmt.Fprintf(buf, "HTTP/1.1 %03d %s\r\n", code, http.StatusText(code))
-		buf.WriteString("\r\n")
-		buf.WriteString(err.Error())
-		buf.Flush()
-		return
-	}
-	if s.Handshake != nil {
-		err = s.Handshake(&s.Config, req)
-		if err != nil {
-			code = http.StatusForbidden
-			fmt.Fprintf(buf, "HTTP/1.1 %03d %s\r\n", code, http.StatusText(code))
-			buf.WriteString("\r\n")
-			buf.Flush()
-			return
-		}
-	}
 	err = hs.AcceptHandshake(buf.Writer)
 	if err != nil {
-		code = http.StatusBadRequest
-		fmt.Fprintf(buf, "HTTP/1.1 %03d %s\r\n", code, http.StatusText(code))
-		buf.WriteString("\r\n")
-		buf.Flush()
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
 	conn := hs.NewServerConn(buf, rwc, req)
 	s.Handler(conn)
 }
