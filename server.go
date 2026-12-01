@@ -60,7 +60,7 @@ func (s Server) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	conn := hs.NewServerConn(buf, rwc, req)
+	conn := newConn(&s.Config, buf, rwc, req)
 	s.Handler(conn)
 }
 

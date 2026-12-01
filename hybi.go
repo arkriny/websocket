@@ -498,8 +498,3 @@ func (c *serverHandshaker) AcceptHandshake(buf *bufio.Writer) error {
 	buf.WriteString("\r\n")
 	return buf.Flush()
 }
-
-// NewServerConn creates a new WebSocket connection.
-func (c *serverHandshaker) NewServerConn(buf *bufio.ReadWriter, rwc io.ReadWriteCloser, request *http.Request) *Conn {
-	return newConn(c.Config, buf, rwc, request)
-}
