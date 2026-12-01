@@ -406,59 +406,6 @@ func clientHandshake(config *Config, br *bufio.Reader, bw *bufio.Writer) error {
 	return nil
 }
 
-// A serverHandshaker performs a server handshake.
-type serverHandshaker struct {
-	*Config
-
-	accept []byte
-}
-
-// ReadHandshake reads handshake request message from client.
-// Returns http response code and error if any.
-func (c *serverHandshaker) ReadHandshake(req *http.Request) (int, error) {
-	c.Version = ProtocolVersionHybi13
-	if req.Method != http.MethodGet {
-		return http.StatusMethodNotAllowed, ErrBadRequestMethod
-	}
-	// HTTP version can be safely ignored.
-
-	if strings.ToLower(req.Header.Get("Upgrade")) != "websocket" ||
-		!strings.Contains(strings.ToLower(req.Header.Get("Connection")), "upgrade") {
-		return http.StatusBadRequest, ErrNotWebSocket
-	}
-
-	key := req.Header.Get("Sec-WebSocket-Key")
-	if key == "" {
-		return http.StatusBadRequest, ErrChallengeResponse
-	}
-	version := req.Header.Get("Sec-WebSocket-Version")
-	switch version {
-	case "13":
-		c.Version = ProtocolVersionHybi13
-	default:
-		return http.StatusBadRequest, ErrBadWebSocketVersion
-	}
-	var scheme string
-	if req.TLS != nil {
-		scheme = "wss"
-	} else {
-		scheme = "ws"
-	}
-	var err error
-	c.Location, err = url.ParseRequestURI(scheme + "://" + req.Host + req.URL.RequestURI())
-	if err != nil {
-		return http.StatusBadRequest, err
-	}
-	protocol := strings.TrimSpace(req.Header.Get("Sec-WebSocket-Protocol"))
-	if protocol != "" {
-		for p := range strings.SplitSeq(protocol, ",") {
-			c.Protocol = append(c.Protocol, strings.TrimSpace(p))
-		}
-	}
-	c.accept = getNonceAccept([]byte(key))
-	return http.StatusSwitchingProtocols, nil
-}
-
 // Origin parses the Origin header in req.
 // If the Origin header is not set, it returns nil and nil.
 func Origin(config *Config, req *http.Request) (*url.URL, error) {
@@ -471,31 +418,4 @@ func Origin(config *Config, req *http.Request) (*url.URL, error) {
 		return nil, nil
 	}
 	return url.ParseRequestURI(origin)
-}
-
-// AcceptHandshake accepts the client handshake request and sends
-// handshake response back to client.
-func (c *serverHandshaker) AcceptHandshake(w http.ResponseWriter) error {
-	if len(c.Protocol) > 0 {
-		if len(c.Protocol) != 1 {
-			// You need choose a Protocol in Handshake func in Server.
-			return ErrBadWebSocketProtocol
-		}
-	}
-
-	h := w.Header()
-	h["Upgrade"] = []string{"websocket"}
-	h["Connection"] = []string{"Upgrade"}
-	h["Sec-WebSocket-Accept"] = []string{string(c.accept)}
-	if len(c.Protocol) > 0 {
-		h["Sec-WebSocket-Protocol"] = []string{c.Protocol[0]}
-	}
-	// TODO(ukai): send Sec-WebSocket-Extensions.
-	for k, values := range c.Header {
-		if _, skip := handshakeHeader[k]; !skip {
-			h[k] = append(h[k], values...)
-		}
-	}
-	w.WriteHeader(http.StatusSwitchingProtocols)
-	return nil
 }

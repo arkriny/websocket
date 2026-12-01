@@ -10,7 +10,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -23,33 +22,6 @@ func TestSecWebSocketAccept(t *testing.T) {
 	accept := getNonceAccept(nonce)
 	if !bytes.Equal(expected, accept) {
 		t.Errorf("getNonceAccept: expected %q got %q", expected, accept)
-	}
-}
-
-func TestHybiServerHandshakeHybiBadVersion(t *testing.T) {
-	t.Parallel()
-	config := new(Config)
-	handshaker := &serverHandshaker{Config: config}
-	br := bufio.NewReader(strings.NewReader(`GET /chat HTTP/1.1
-Host: server.example.com
-Upgrade: websocket
-Connection: Upgrade
-Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==
-Sec-WebSocket-Origin: http://example.com
-Sec-WebSocket-Protocol: chat, superchat
-Sec-WebSocket-Version: 9
-
-`))
-	req, err := http.ReadRequest(br)
-	if err != nil {
-		t.Fatal("request", err)
-	}
-	code, err := handshaker.ReadHandshake(req)
-	if !errors.Is(err, ErrBadWebSocketVersion) {
-		t.Errorf("handshake expected err %q but got %q", ErrBadWebSocketVersion, err)
-	}
-	if code != http.StatusBadRequest {
-		t.Errorf("status expected %d but got %d", http.StatusBadRequest, code)
 	}
 }
 
